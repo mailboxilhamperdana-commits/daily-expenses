@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Expense Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+font-family: 'Segoe UI', sans-serif;
+margin:0;
+background:#f4f6fb;
+color:#333;
+}
+
+.container {
+padding:15px;
+max-width:600px;
+margin:auto;
+}
+
+.card {
+background:white;
+padding:15px;
+border-radius:12px;
+box-shadow:0 4px 10px rgba(0,0,0,0.05);
+margin-bottom:15px;
+}
+
+h2 {
+margin-top:0;
+font-size:18px;
+}
+
+input, select {
+width:100%;
+padding:10px;
+margin-top:8px;
+border-radius:8px;
+border:1px solid #ddd;
+font-size:14px;
+}
+
+button {
+padding:10px;
+border:none;
+border-radius:8px;
+margin-top:10px;
+font-weight:bold;
+cursor:pointer;
+}
+
+.btn-primary {
+background:#4f46e5;
+color:white;
+}
+
+.btn-secondary {
+background:#e5e7eb;
+}
+
+.btn-danger {
+background:#ef4444;
+color:white;
+}
+
+.table-container {
+overflow-x:auto;
+}
+
+table {
+width:100%;
+border-collapse:collapse;
+font-size:12px;
+}
+
+th, td {
+padding:8px;
+border-bottom:1px solid #eee;
+text-align:left;
+}
+
+th {
+background:#f9fafb;
+cursor:pointer;
+}
+
+.badge {
+background:#eef2ff;
+padding:4px 8px;
+border-radius:6px;
+font-size:11px;
+}
+
+canvas {
+margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="card">
+<h2>💸 Input Pengeluaran</h2>
+
+<input type="date" id="tanggal">
+
+<select id="kategori"></select>
+
+<select id="source">
+<option>Cash</option>
+<option>Bank Jago</option>
+<option>Mandiri</option>
+<option>Shopee Pay</option>
+<option>UOB</option>
+<option>Gopay</option>
+<option>OVO</option>
+</select>
+
+<input type="text" id="keterangan" placeholder="Keterangan">
+<input type="number" id="nominal" placeholder="Nominal (Rp)">
+
+<button class="btn-primary" onclick="addData()">Submit</button>
+<button class="btn-secondary" onclick="clearForm()">Clear</button>
+</div>
+
+<div class="card">
+<h2>📊 Data Pengeluaran</h2>
+<button class="btn-primary" onclick="exportCSV()">Download CSV</button>
+
+<div class="table-container">
+<table>
+<thead>
+<tr>
+<th onclick="sortData('tanggal')">Tanggal</th>
+<th onclick="sortData('kategori')">Kategori</th>
+<th>Nominal</th>
+<th>Aksi</th>
+</tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+</div>
+
+<div class="card">
+<h2>📈 Dashboard</h2>
+
+<select id="filterBulan" onchange="renderChart()"></select>
+
+<canvas id="chart"></canvas>
+</div>
+
+</div>
+
+<script>
+
+const kategoriList = [
+"Belanja Bulanan","Makan Harian Rumah","Jajan","Iuran Warga",
+"Iuran Sampah","Listrik & Air","Pediatrics","Vitamin Mama",
+"Kebutuhan Bayi","Vitamin Papa","Vaksin Baby","Subsidi buat Ibu",
+"Jajan Istri Cantik","Uang Pegangan Suami","BBM",
+"Ongkos PP JKT-BRJ","e-money","Jajan Suami","Sedekah",
+"Kuota","Pulsa","Tabungan Dana Darurat",
+"Tabungan Pendidikan Anak","Tabungan Pulang Kampung",
+"Tabungan Renov Rumah","Service Motor"
+];
+
+let data = JSON.parse(localStorage.getItem("data")) || [];
+let editIndex = -1;
+
+kategoriList.forEach(k=>{
+let opt = document.createElement("option");
+opt.text = k;
+kategori.appendChild(opt);
+});
+
+function save(){
+localStorage.setItem("data", JSON.stringify(data));
+renderTable();
+renderChart();
+initBulan();
+}
+
+function addData(){
+let obj = {
+tanggal: tanggal.value,
+kategori: kategori.value,
+source: source.value,
+ket: keterangan.value,
+nominal: parseInt(nominal.value)
+};
+
+if(!obj.tanggal || !obj.nominal){
+alert("Isi data dulu ya!");
+return;
+}
+
+if(editIndex >= 0){
+data[editIndex] = obj;
+editIndex = -1;
+}else{
+data.push(obj);
+}
+
+save();
+clearForm();
+}
+
+function clearForm(){
+document.querySelectorAll("input").forEach(i=>i.value="");
+}
+
+function renderTable(){
+tbody.innerHTML="";
+
+data.forEach((d,i)=>{
+tbody.innerHTML += `
+<tr>
+<td>${d.tanggal}</td>
+<td><span class="badge">${d.kategori}</span></td>
+<td>Rp ${d.nominal.toLocaleString("id-ID")}</td>
+<td>
+<button onclick="editData(${i})">✏️</button>
+<button class="btn-danger" onclick="deleteData(${i})">🗑</button>
+</td>
+</tr>`;
+});
+}
+
+function deleteData(i){
+data.splice(i,1);
+save();
+}
+
+function editData(i){
+let d = data[i];
+tanggal.value = d.tanggal;
+kategori.value = d.kategori;
+source.value = d.source;
+keterangan.value = d.ket;
+nominal.value = d.nominal;
+editIndex = i;
+}
+
+function sortData(field){
+data.sort((a,b)=>{
+if(field==="nominal") return a.nominal - b.nominal;
+return a[field].localeCompare(b[field]);
+});
+renderTable();
+}
+
+function exportCSV(){
+let csv = "Tanggal,Kategori,Nominal\n";
+data.forEach(d=>{
+csv += `${d.tanggal},${d.kategori},${d.nominal}\n`;
+});
+
+let blob = new Blob([csv]);
+let a = document.createElement("a");
+a.href = URL.createObjectURL(blob);
+a.download = "data.csv";
+a.click();
+}
+
+function initBulan(){
+let bulan = [...new Set(data.map(d=>d.tanggal.substring(0,7)))];
+filterBulan.innerHTML = `<option value="">Semua</option>`;
+bulan.forEach(b=>{
+let opt = document.createElement("option");
+opt.value=b;
+opt.text=b;
+filterBulan.appendChild(opt);
+});
+}
+
+function renderChart(){
+let bulan = filterBulan.value;
+
+let filtered = data.filter(d=>!bulan || d.tanggal.startsWith(bulan));
+
+let group={};
+filtered.forEach(d=>{
+group[d.kategori]=(group[d.kategori]||0)+d.nominal;
+});
+
+if(window.chart) window.chart.destroy();
+
+chart = new Chart(document.getElementById("chart"), {
+type:'pie',
+data:{
+labels:Object.keys(group),
+datasets:[{data:Object.values(group)}]
+}
+});
+}
+
+renderTable();
+initBulan();
+renderChart();
+
+</script>
+
+</body>
+</html>
